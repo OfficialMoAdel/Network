@@ -855,6 +855,9 @@ R1(config-if)#ip nat inside
 R1(config)#interface g0/1
 R1(config-if)#ip nat outside
 R1(config)#ip nat inside source list 1 interface g0/1 overload
+
+! PAT باستخدام Pool بدل واجهة واحدة:
+R1(config)#ip nat inside source list 3 pool PUB overload
 ```
 
 #### 10.5 Mgmt Protocols
@@ -1181,6 +1184,9 @@ undebug all
 - `show ip nat statistics` — Check translation counters, interfaces and pool usage.
 - `show running-config | include ip nat` — Locate NAT statements and inside/outside settings.
 - `show ip route <destination>` — Ensure reachability exists before blaming ACL/NAT.
+- `clear ip nat translations *`  — Clears all dynamic entries in the NAT translation table.
+-  `debug ip nat` — Logs each packet translated by NAT in real time (تذكّر إيقافه بـ `undebug all`).
+
 
 > [!see-also] ذات صلة
 > التجهيز: [[#9) ACLs — Complete Reference]] • [[#10) DHCP, NAT & Management]]

@@ -31,12 +31,7 @@ related:
 | **Deep Dive** | Theory (5 Pages) | [[STP (Spanning Tree Protocol)\|STP Deep Dive (Theory & Protection)]] | Switching Loops, Broadcast Storms, BID Election, RSTP (`802.1w`), MSTP, Timers, BPDU Types (`Config`/`TCN`/`TCA`), Port Priority, PortFast, BPDU Guard, Root Guard, Loop Guard, BPDU Filter |
 | **Labs** | Theory & Labs (AR) | [[CCNA Theory & Labs\|CCNA Theory & Personal Labs]] | Routing Protocol Classification, IP Addressing & DNS, VLAN Summary, OSPF LSA Types (`1–5, 7`), IOS CLI Lesson 1, Extended ACL & VTY Lab + Error Log, Python Automation & Lab Resources |
 
-## Progress Tracker
 
-- [x] [[01 - Fundamentals, VLANs & Inter-VLAN]]
-- [x] [[02 - Remote Access, VTP & Port Security]]
-- [x] [[03 - STP, EtherChannel & IPv4 Routing]]
-- [x] [[04 - ACL, NAT & IPv6]]
-- [x] [[CCNA Commands & Troubleshooting]]
-- [x] [[STP (Spanning Tree Protocol)]]
-- [x] [[CCNA Theory & Labs]]
+
+
+![[00 - Cisco CCNA Visual Map.canvas]]
