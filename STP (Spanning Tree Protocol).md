@@ -159,6 +159,12 @@ graph LR
 ```
 (No Listening state in RSTP)
 
+> [!info] Why RSTP Converges in Seconds (Proposal / Agreement Handshake)
+> Instead of waiting on 15-second Listening/Learning timers, RSTP uses an active **Proposal/Agreement handshake** on **point-to-point** (full-duplex) links:
+> 1. Root/Upstream switch sends a **Proposal BPDU** to its neighbor.
+> 2. Receiving switch blocks (syncs) its non-edge designated ports, replies with an **Agreement BPDU**, and immediately transitions its new Root Port to **Forwarding**.
+> - Force full-duplex point-to-point link type if needed: `spanning-tree link-type point-to-point`.
+
 ### 8. STP Timers
 
 | Timer | Default | Description |
@@ -256,6 +262,31 @@ graph LR
 | --- | --- |
 | PVST+ | VLAN 10 → STP instance, VLAN 20 → STP instance, VLAN 30 → STP instance |
 | MSTP | Instance 1 (VLAN 10,20), Instance 2 (VLAN 30,40) |
+
+#### MST Region Requirements (All 3 Must Match!)
+
+For switches to belong to the same **MST Region**, every switch must share the exact same:
+1. **Region Name** (case-sensitive)
+2. **Revision Number** (`0–65535`)
+3. **VLAN-to-Instance Mapping Table**
+
+> [!warning] Region Mismatch
+> If any of the three attributes differ, switches form **separate MST regions** and fall back to a single inter-region tree (**CST / CIST**). **Instance 0 (IST — Internal Spanning Tree)** always runs and carries BPDUs for the entire region.
+
+```cisco
+Switch(config)# spanning-tree mode mst
+Switch(config)# spanning-tree mst configuration
+Switch(config-mst)# name CORP-MST
+Switch(config-mst)# revision 12
+Switch(config-mst)# instance 1 vlan 10,20,30
+Switch(config-mst)# instance 2 vlan 40,50
+Switch(config-mst)# exit
+
+! Verify MST region config & active instances
+Switch# show spanning-tree mst configuration
+Switch# show spanning-tree mst
+```
+
 
 ### 18. BPDU Filter
 - Configures a port to ==neither send nor receive== BPDUs.

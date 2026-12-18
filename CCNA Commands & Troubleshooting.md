@@ -41,6 +41,8 @@ status: complete
 - [[#10) DHCP, NAT & Management]]
 - [[#11) Switch Security & Port Security]]
 - [[#12) WAN — PPP & Frame Relay]]
+- [[#7C) Route Redistribution]]
+- [[#13) FHRP — HSRP, VRRP & GLBP]]
 
 **Part B — استكشاف الأخطاء حسب الأعراض:**
 - [[#General Debug Tools]]
@@ -54,6 +56,7 @@ status: complete
 - [[#BGP Troubleshooting]]
 - [[#ACL & NAT Troubleshooting]]
 - [[#DHCP & Network Services]]
+- [[#FHRP Troubleshooting (HSRP / VRRP / GLBP)]]
 
 **[[#Hands-On Practice]]**
 
@@ -122,6 +125,10 @@ R1(config-line)#transport input telnet ssh   (telnet only / ssh only / both)
 > [!note] Router vs Switch
 > هذا القسم يتضمن أوامر IOS متطابقة تمامًا على الراوترات والسويتشات، باستثناء جزء `line aux 0` الذي يُضبط على الراوتر فقط لأن السويتشات لا تملك منفذ auxiliary.
 
+> [!tip] أنواع الـ Banner الثلاثة
+> - `banner motd`: يظهر دائمًا قبل تسجيل الدخول.
+> - `banner login`: يظهر فقط عند وجود كلمة مرور مطلوبة للدخول.
+> - `banner exec`: يظهر بعد نجاح الدخول وقبل ظهور موجه الأوامر (`#`).
 #### 1.3 الفروق الخاصة بالسويتش
 
 ```text
@@ -157,6 +164,7 @@ SW1(config-line)#logging synchronous     (also valid for line con 0)
 copy running-config startup-config    (press enter to confirm filename)
 write memory                          (أو الاختصار: wr)
 copy startup-config running-config
+delete flash:vlan.dat                 (لحذف قاعدة بيانات VLANs عند إعادة ضبط السويتش)
 erase startup-config
 reload
 show running-config
@@ -326,6 +334,13 @@ SW1(config)#spanning-tree [vlan 1] priority 8192   (priority must be a multiple 
 SW1(config-if)#spanning-tree [vlan 1] cost 25
 ```
 
+```text
+SW1(config)#spanning-tree mode mst
+SW1(config)#spanning-tree mst configuration
+SW1(config-mst)#name CORP-MST
+SW1(config-mst)#revision 12
+SW1(config-mst)#instance 1 vlan 10,20
+```
 #### 4.2 PortFast & Protection
 
 ```text
@@ -335,6 +350,11 @@ SW1(config-if)#spanning-tree guard root
 SW1(config-if)#spanning-tree guard loop
 ```
 
+```text
+SW1(config)#spanning-tree portfast default
+SW1(config)#spanning-tree portfast bpduguard default
+SW1(config-if)#spanning-tree link-type point-to-point
+```
 #### 4.3 EtherChannel
 
 ```text
@@ -353,12 +373,18 @@ MLS(config)#interface port-channel 1
 MLS(config-if)#ip address 10.10.10.1 255.255.255.0
 ```
 
+```text
+SW1(config)#port-channel load-balance src-dst-ip
+```
 #### 4.4 CDP & LLDP
 
 ```text
 SW1(config)#cdp run            (enabling CDP globally)
 SW1(config-if)#no cdp enable   (disabling CDP on a given interface)
 SW1(config)#lldp run
+SW1(config)#cdp timer 60              (فترة إرسال رسائل CDP بالثواني — الافتراضي 60)
+SW1(config)#cdp holdtime 180          (مدة الانتظار قبل حذف الجار — الافتراضي 180)
+SW1#show cdp traffic                  (إحصائيات حزم CDP المرسلة والمستقبلة)
 ```
 
 #### 4.5 التحقق
@@ -395,10 +421,14 @@ SW1#show lldp neighbors
 R1(config)#ip route 10.1.2.0 255.255.255.0 10.1.128.1   (using next hop)
 R1(config)#ip route 10.1.2.0 255.255.255.0 Serial 0/0   (using exit interface)
 R1(config)#ip route 0.0.0.0 0.0.0.0 199.1.1.1           (default route)
+R1(config)#ip route 2.2.2.2 255.255.255.255 11.0.0.2 200   (floating static route — higher AD)
 ```
 
 > [!note] Exit interface
 > يمكن استخدام الـ exit interface فقط في وصلات الـ point-to-point serial.
+>
+
+
 
 #### 5.2 RIPv2 Configuration
 
@@ -409,6 +439,19 @@ R1(config-router)#network 10.0.0.0   (written as an original class A)
 R1(config-router)#no auto-summary
 R1(config-router)#passive-interface serial 0/0
 ```
+
+#### 5.2b RIPv2 Authentication (MD5)
+
+```text
+R1(config)#key chain RIP_KEYS
+R1(config-keychain)#key 1
+R1(config-keychain-key)#key-string Cisco123
+R1(config)#interface fastEthernet 0/0
+R1(config-if)#ip rip authentication mode md5
+R1(config-if)#ip rip authentication key-chain RIP_KEYS
+```
+
+التحقق: `show key chain` • `show ip rip database`
 
 #### 5.3 التحقق
 
@@ -483,6 +526,19 @@ Configure maximum equal-cost paths: (Optional)
 ```text
 R1(config-router)#maximum-paths 6
 ```
+
+تفعيل OSPF مباشرةً على الواجهة (بديل عن أمر `network`):
+
+```text
+R1(config-if)#ip ospf 1 area 0
+```
+
+إجبار إعلان المسار الافتراضي حتى دون وجود Static Default Route في الجدول:
+
+```text
+R1(config-router)#default-information originate always
+```
+
 
 #### 6.2 OSPF Authentication
 
@@ -611,6 +667,25 @@ R1(config-router)#network 192.168.1.0 mask 255.255.255.0
 
 **التحقق واستكشاف الأخطاء:** [[#BGP Troubleshooting]]
 
+### 7C) Route Redistribution
+#ccna/routing #ccna/redistribution
+
+```text
+! إعادة التوزيع إلى OSPF (لا تنسَ كلمة subnets وإلا ستُعلن الشبكات Classful فقط)
+R2(config)#router ospf 1
+R2(config-router)#redistribute eigrp 100 subnets
+R2(config-router)#redistribute rip subnets
+
+! إعادة التوزيع إلى EIGRP (يجب تحديد Seed Metric صريحًا)
+R2(config)#router eigrp 100
+R2(config-router)#redistribute ospf 1 match internal external 1 external 2 metric 10000 100 255 1 1500
+
+! إعادة التوزيع إلى RIPv2 (يجب تحديد Seed Metric بين 1 و 15)
+R4(config)#router rip
+R4(config-router)#redistribute ospf 1 metric 2
+```
+
+
 ### 8) IPv6
 #ccna/ipv6
 
@@ -659,6 +734,19 @@ R1(config-rtr)#eigrp router-id 10.10.10.1
 R1(config-rtr)#no shutdown
 R1(config)#interface fa0/0
 R1(config-if)#ipv6 eigrp 10
+```
+
+#### 8.6 أوامر التحقق من OSPFv3 وEIGRPv6
+
+```text
+R1#show ipv6 protocols
+R1#show ipv6 ospf neighbor
+R1#show ipv6 ospf interface
+R1#show ipv6 ospf database
+R1#show ipv6 route ospf
+R1#show ipv6 eigrp neighbors
+R1#show ipv6 eigrp topology
+R1#show ipv6 route eigrp
 ```
 
 ### 9) ACLs — Complete Reference
@@ -826,6 +914,24 @@ R1(config)#ip dhcp excluded-address 192.168.1.1 192.168.1.100
 R1(config)#ip dhcp excluded-address 192.168.1.200 192.168.1.254
 ```
 
+#### 10.1b DHCPv4 Static Reservation & DHCP Relay
+
+```text
+! حجز عنوان IP ثابت لجهاز معين (Static Binding — كلمة host مطلوبة)
+R1(config)#ip dhcp pool PRINTER_RES
+R1(dhcp-config)#host 192.168.1.100 255.255.255.0
+R1(dhcp-config)#client-identifier 0100.5056.8a12.3456
+R1(dhcp-config)#default-router 192.168.1.1
+R1(dhcp-config)#dns-server 8.8.8.8
+
+! DHCP Relay على الواجهة المواجهة لشبكة العملاء (Client LAN / SVI)
+R1(config)#interface fastEthernet 1/0
+R1(config-if)#ip helper-address 10.0.0.2
+
+! تهيئة واجهة راوتر كعميل DHCP
+ClientR(config-if)#ip address dhcp
+```
+
 #### 10.2 Static NAT
 
 ```text
@@ -834,6 +940,8 @@ R1(config-if)#ip nat outside
 R1(config)#interface FastEthernet 1/1
 R1(config-if)#ip nat inside
 R1(config)#ip nat inside source static 192.168.1.10 200.1.1.1
+! Static PAT (تحويل منفذ محدد لخدمة داخلية — Port Forwarding)
+R1(config)#ip nat inside source static tcp 192.168.1.10 80 200.1.1.1 80
 ```
 
 #### 10.3 Dynamic NAT
@@ -860,13 +968,41 @@ R1(config)#ip nat inside source list 1 interface g0/1 overload
 R1(config)#ip nat inside source list 3 pool PUB overload
 ```
 
-#### 10.5 Mgmt Protocols
+#### 10.5 Management Protocols (NTP, Syslog, SNMP, NetFlow & TFTP)
 
 ```text
-logging console
-logging host 10.1.1.10
-ntp server 10.1.1.20
+! NTP & Clock
+R1#clock set 08:05:17 29 Mar 2026
+R1(config)#ntp server 10.1.1.20
+
+! Syslog (Levels 0-7: 0=emerg, 4=warn, 6=info, 7=debug)
+R1(config)#logging host 10.1.1.10
+R1(config)#logging trap warnings
+R1(config)#service timestamps log datetime msec
+
+! SNMPv2c (RO مقيد بـ ACL)
+R1(config)#snmp-server community MY_RO_STR RO SNMP_NMS
+R1(config)#snmp-server enable traps snmp linkdown linkup
+
+! NetFlow
+R1(config-if)#ip flow ingress
+R1(config-if)#ip flow egress
+R1(config)#ip flow-export version 5
+R1(config)#ip flow-export destination 10.1.1.50 2055
+R1#show ip cache flow
+
+! TFTP Backup & Restore
+R1#copy flash: tftp:
+R1#copy running-config tftp:
+R1#copy tftp: flash:
+
+! Password Recovery (ROMmon -> Config-Register)
+rommon 1 > confreg 0x2142
+rommon 2 > reset
+R1#copy startup-config running-config
+R1(config)#config-register 0x2102
 ```
+
 
 (CDP / LLDP: [[#4) STP, EtherChannel & CDP]])
 
@@ -899,12 +1035,55 @@ SW1#show port-security interface fa0/5
 
 (جدول الـ MAC: [[#2) Interfaces — Router & Switch]])
 
+#### 11.1b Port Security Aging & Auto-Recovery
+
+```text
+SW1(config-if)#switchport port-security aging time 10
+SW1(config-if)#switchport port-security aging type inactivity   (options: absolute, inactivity)
+SW1(config)#errdisable recovery cause psecure-violation
+SW1#show port-security address
+```
+
+#### 11.3 DHCP Snooping, DAI & Storm Control
+
+```text
+! DHCP Snooping (منع خوادم DHCP المزيفة)
+SW1(config)#ip dhcp snooping
+SW1(config)#ip dhcp snooping vlan 10,20
+SW1(config)#interface gi0/1
+SW1(config-if)#ip dhcp snooping trust
+SW1(config)#interface range fa0/1 - 24
+SW1(config-if-range)#ip dhcp snooping limit rate 10
+
+! Dynamic ARP Inspection - DAI (يعتمد على DHCP Snooping)
+SW1(config)#ip arp inspection vlan 10,20
+SW1(config)#interface gi0/1
+SW1(config-if)#ip arp inspection trust
+
+! Storm Control (الحد من عواصف البث)
+SW1(config)#interface gi0/3
+SW1(config-if)#storm-control broadcast level 5.0
+SW1(config-if)#storm-control multicast level 10.0
+SW1(config-if)#storm-control action shutdown
+
+! التحقق
+SW1#show ip dhcp snooping binding
+SW1#show ip arp inspection
+SW1#show storm-control broadcast
+```
+
+
 ### 12) WAN — PPP & Frame Relay
 #ccna/ppp #ccna/frame-relay
 
 > [!note] Exam Scope Note
 > **PPP** and **Frame Relay** are classic/legacy CCNA WAN topics—valuable for reference on older Cisco infrastructure and labs.
 
+>[!info]- مصطلحات WAN الأساسية (للمراجعة السريعة)
+> - **CPE:** الأجهزة الموجودة لدى العميل | **Demarcation Point:** نقطة الفصل بين مسؤولية العميل وISP | **Local Loop:** الوصلة بين العميل والسنترال (**CO**) | **CSU/DSU:** محول الإشارة الرقمية للخط التسلسلي.
+> - **HDLC:** التغليف الافتراضي على منافذ Serial في سيسكو (سريع بدون مصادقة؛ Cisco HDLC لا يعمل مع أجهزة غير سيسكو).
+> - **PPP:** معيار مفتوح يتكون من **LCP** (إدارة الوصلة، LQM، كشف الحلقات بـ Magic Number، والمصادقة **PAP** نصية من رسالتين أو **CHAP** مشفرة من 3 رسائل) و**NCP** (إدارة بروتوكولات الطبقة الثالثة مثل IP).
+> - **Frame Relay:** يعتمد على مسارات وهمية **PVC** معرّفة بأرقام **DLCI**، ولغة إدارة **LMI** (`cisco` / `ansi` / `q933a`)، ومعدل سرعة مضمون **CIR** وأقصى **PIR**، وبروتوكول **Inverse ARP** لربط DLCI بـ IP تلقائيًا.
 #### 12.1 PPP Configuration
 
 ```text
@@ -1009,6 +1188,62 @@ R3(config-subif)#frame-relay interface-dlci 301
 | R1#show frame-relay lmi | Lists LMI status information |
 | R1#debug frame-relay lmi | Displays the content of LMI messages |
 | R1#debug frame-relay events | Lists messages about certain Frame Relay events, including Inverse ARP messages |
+
+#### 12.8 GRE Tunneling
+
+```text
+R1(config)#interface tunnel 1
+R1(config-if)#ip address 172.16.13.1 255.255.255.0
+R1(config-if)#tunnel mode gre ip
+R1(config-if)#tunnel source fa0/0
+R1(config-if)#tunnel destination 192.168.23.1
+
+! التحقق
+R1#show interface tunnel 1
+```
+
+### 13) FHRP — HSRP, VRRP & GLBP
+#ccna/fhrp #ccna/hsrp #ccna/vrrp #ccna/glbp
+
+#### 13.1 HSRP (Cisco Proprietary)
+
+```text
+R2(config)#track 1 interface fastEthernet 1/0 line-protocol
+R2(config)#interface fastEthernet 0/0
+R2(config-if)#standby version 2
+R2(config-if)#standby 1 ip 192.168.1.1
+R2(config-if)#standby 1 priority 102
+R2(config-if)#standby 1 preempt
+R2(config-if)#standby 1 authentication md5 key-string cisco
+R2(config-if)#standby 1 track 1 decrement 20
+```
+
+#### 13.2 VRRP (Open Standard — Preempt مفعّل افتراضيًا)
+
+```text
+R2(config)#track 1 interface fastEthernet 1/0 line-protocol
+R2(config)#interface fastEthernet 0/0
+R2(config-if)#vrrp 1 ip 192.168.1.1
+R2(config-if)#vrrp 1 priority 102
+R2(config-if)#vrrp 1 authentication md5 key-string cisco
+R2(config-if)#vrrp 1 track 1 decrement 20
+```
+
+#### 13.3 GLBP (Redundancy + Built-in Load Balancing)
+
+```text
+R3(config)#track 1 interface ethernet 0/1 line-protocol
+R3(config)#interface ethernet 0/0
+R3(config-if)#glbp 10 ip 192.168.1.100
+R3(config-if)#glbp 10 priority 103
+R3(config-if)#glbp 10 preempt
+R3(config-if)#glbp 10 load-balancing weighted
+R3(config-if)#glbp 10 weighting 150 lower 100 upper 120
+R3(config-if)#glbp 10 weighting track 1 decrement 60
+```
+
+**استكشاف الأخطاء حسب الأعراض:** [[#FHRP Troubleshooting (HSRP / VRRP / GLBP)]]
+
 
 ---
 
@@ -1230,3 +1465,21 @@ The best way to learn troubleshooting is to practice it on a network that actual
 ==Less time installing. More time practicing.==
 
 Start here: [dynamips.io](https://dynamips.io)
+
+### FHRP Troubleshooting (HSRP / VRRP / GLBP)
+#ccna/troubleshooting #ccna/fhrp
+
+> [!question] السيناريو
+> Hosts cannot reach the virtual default gateway, failover does not happen, or both routers claim Active.
+> SYMPTOM: Dual-Active state, no preemption after recovery, or virtual IP ping fails.
+
+- `show standby brief` — Check HSRP group, priority, preempt flag (`P`), Active/Standby state and VIP.
+- `show standby <interface>` — Verify HSRP version (v1 vs v2), timers, MD5 auth and tracked objects.
+- `show vrrp brief` — Check VRRP group, priority, Master/Backup state and virtual IP.
+- `show glbp brief` — Verify Active/Standby AVG and each AVF's virtual MAC address (`0007.b400.XXYY`).
+- `show glbp` — Inspect GLBP load-balancing mode, weighting thresholds (`lower`/`upper`) and forwarder count.
+- `show track` — Confirm whether the tracked uplink interface is `Up` or `Down` and see change timestamps.
+- `show interfaces trunk` — Dual-Active on MHSRP SVIs usually indicates a blocked or missing VLAN across trunks.
+
+> [!see-also] ذات صلة
+> التجهيز: [[#13) FHRP — HSRP, VRRP & GLBP]] • الشرح واللابات: [[04 - ACL, NAT & IPv6#5. First Hop Redundancy Protocols (FHRP)]]

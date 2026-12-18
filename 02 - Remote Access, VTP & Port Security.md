@@ -165,13 +165,34 @@ flowchart LR
     SW3 ===|"Fa0/2 — Trunk — Fa0/1"| SW4["SW4 (2960)<br/>VTP Server"]
 ```
 
-| VTP Mode | Create / Modify / Delete VLANs | Propagates Own Changes | Syncs Database from VTP | Forwards VTP Advertisements |
-| :--- | :---: | :---: | :---: | :---: |
-| **Server** | Yes | Yes | Yes | Yes |
-| **Transparent** | Yes (local only) | No | No | Yes (passes through) |
-| **Client** | No | No | Yes | Yes |
+| VTP Mode        | Create / Modify / Delete VLANs | Propagates Own Changes | Syncs Database from VTP | Forwards VTP Advertisements |
+| :-------------- | :----------------------------: | :--------------------: | :---------------------: | :-------------------------: |
+| **Server**      |              Yes               |          Yes           |           Yes           |             Yes             |
+| **Transparent** |        Yes (local only)        |           No           |           No            |    Yes (passes through)     |
+| **Client**      |               No               |           No           |           Yes           |             Yes             |
+| **Off**         |        Yes (local only)        |           No           |           No            | ==No== (VTP fully disabled) |
+|                 |                                |                        |                         |                             |
 
 ^vtp-modes
+
+```cisco
+! All switches must share the exact same Domain Name & Password
+Switch(config)# vtp version 2          ! Optional: vtp version 1 | 2 | 3
+Switch(config)# vtp mode server        ! Options: server | transparent | client | off
+Switch(config)# vtp domain AGUNACOURSE
+Switch(config)# vtp password 123
+
+! Verification
+Switch# show vtp status
+Switch# show vtp counters
+Switch# show vtp password
+```
+
+> [!note] VTP `Off` vs. `Transparent` & Extended VLANs (`1006–4094`)
+> - **`vtp mode off`** (supported on IOS 15.x / VTPv3-capable switches) behaves like Transparent mode locally, except it **does not forward** incoming VTP advertisements to downstream switches.
+> - **Extended VLANs (`1006–4094`):** VTP Version 1 and Version 2 only propagate Normal-Range VLANs (`1–1005`). Creating Extended VLANs requires **`vtp mode transparent`** or **`off`**, or upgrading the domain to **VTP Version 3**.
+
+
 
 ```cisco
 ! All switches must share the exact same Domain Name & Password
@@ -323,3 +344,106 @@ Switch(config-if)# switchport port-security mac-address sticky
 Switch(config-if)# switchport port-security maximum 1
 Switch(config-if)# switchport port-security violation restrict
 ```
+
+
+### Port Security Aging, Auto-Recovery & Verification
+
+```cisco
+! Optional: Age out learned MACs after 10 minutes (type: absolute | inactivity; default: disabled)
+Switch(config-if)# switchport port-security aging time 10
+Switch(config-if)# switchport port-security aging type inactivity
+
+! Optional: Automatically recover err-disabled ports after a cooldown interval
+Switch(config)# errdisable recovery cause psecure-violation
+Switch(config)# errdisable recovery interval 300
+
+! Verification
+Switch# show port-security
+Switch# show port-security interface fa0/1
+Switch# show port-security address
+```
+
+
+---
+
+---
+
+## 5. Layer 2 Switch Security (DHCP Snooping, DAI & Storm Control)
+
+Beyond Port Security, Cisco switches protect the access layer against **Rogue DHCP servers**, **ARP Poisoning (MITM)**, and **Broadcast/Multicast Storms** using three complementary features.
+
+```mermaid
+flowchart TB
+    DHCP["Legitimate DHCP Server / Router"]
+    SW["Access Switch<br/>DHCP Snooping + DAI Enabled"]
+    PC["Legitimate Host<br/>(Binding: MAC + IP + Port + VLAN)"]
+    ATK["Attacker / Rogue DHCP<br/>(Untrusted Port)"]
+
+    DHCP ===|"Gi0/1 — TRUSTED<br/>(ip dhcp snooping trust<br/>ip arp inspection trust)"| SW
+    SW ---|"Fa0/1 — UNTRUSTED"| PC
+    SW -.-|"Fa0/2 — UNTRUSTED<br/>Drops Rogue Offers & Spoofed ARPs"| ATK
+
+    style ATK fill:#fee2e2,stroke:#dc2626,color:#000
+    style DHCP fill:#dcfce7,stroke:#16a34a,color:#000
+```
+
+### 5.1 DHCP Snooping (Prevents Rogue DHCP Servers)
+
+All switch ports default to **Untrusted** (blocking `DHCP Offer` / `ACK` messages from clients). Only uplinks leading to legitimate DHCP servers or routers are marked **Trusted**. The switch dynamically builds a **DHCP Snooping Binding Table** (`MAC ↔ IP ↔ Port ↔ VLAN`).
+
+```cisco
+! 1. Enable globally and specify target VLANs
+Switch(config)# ip dhcp snooping
+Switch(config)# ip dhcp snooping vlan 10,20
+
+! 2. Trust ONLY uplinks / trunks toward the legitimate DHCP server
+Switch(config)# interface gi0/1
+Switch(config-if)# ip dhcp snooping trust
+
+! 3. Rate-limit untrusted access ports to prevent DHCP starvation attacks
+Switch(config)# interface range fa0/1-24
+Switch(config-if-range)# ip dhcp snooping limit rate 10
+
+! Verify binding database
+Switch# show ip dhcp snooping
+Switch# show ip dhcp snooping binding
+```
+
+### 5.2 Dynamic ARP Inspection — DAI (Prevents ARP Poisoning / MITM)
+
+**DAI** validates incoming ARP requests and replies on untrusted ports against the ==DHCP Snooping Binding Table== (or static ARP ACLs for static-IP hosts). Any mismatched or spoofed ARP packet is dropped.
+
+```cisco
+! Prerequisite: DHCP Snooping must be enabled first
+Switch(config)# ip arp inspection vlan 10,20
+
+! Trust ONLY uplinks / trunks toward routers and other switches
+Switch(config)# interface gi0/1
+Switch(config-if)# ip arp inspection trust
+
+! Verify
+Switch# show ip arp inspection
+Switch# show ip arp inspection interfaces
+```
+
+### 5.3 Storm Control (Limits Broadcast / Multicast / Unknown Unicast)
+
+**Storm Control** monitors ingress traffic rates (as a **percentage of link bandwidth** or **pps**) and drops excess frames—or shuts down the port—if a threshold is breached.
+
+```cisco
+Switch(config)# interface gi0/3
+Switch(config-if)# storm-control broadcast level 5.0
+Switch(config-if)# storm-control multicast level 10.0
+Switch(config-if)# storm-control action shutdown     ! Options: shutdown | trap
+
+! Optional auto-recovery for storm-control err-disabled ports
+Switch(config)# errdisable recovery cause storm-control
+
+! Verify
+Switch# show storm-control broadcast
+```
+
+> [!tip] Access-Layer Security Best Practices
+> - Always deploy **DHCP Snooping + DAI together** on the same VLANs.
+> - Mark **only** uplinks/trunks to routers and legitimate DHCP servers as `trust`.
+> - Combine **Port Security + DHCP Snooping + DAI + Storm Control (5–10% broadcast)** for defense-in-depth on access switches.

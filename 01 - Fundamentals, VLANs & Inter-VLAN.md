@@ -64,6 +64,52 @@ flowchart TB
 | **1** | **Physical** | Physical Structure & Signals | Coax, Fiber, Wireless, Hubs, Repeaters |
 
 ^osi-table
+### OSI vs. TCP/IP (4-Layer Model)
+
+| OSI Layer | TCP/IP Layer | Key Function |
+| :--- | :--- | :--- |
+| Application, Presentation, Session | **Application** | User interfaces, data formatting, encryption, sessions |
+| Transport | **Transport** | End-to-end delivery (`TCP` / `UDP`) |
+| Network | **Internet** | Logical addressing & routing (`IP`, `ICMP`) |
+| Data Link, Physical | **Network Access** | Framing, MAC addressing & physical signaling |
+
+### TCP vs. UDP (Layer 4 Transport Protocols)
+
+| Feature | TCP (Transmission Control Protocol) | UDP (User Datagram Protocol) |
+| :--- | :--- | :--- |
+| **Connection Type** | Connection-oriented (Virtual Circuit) | Connectionless |
+| **Reliability & Order** | ==Reliable==, sequenced, uses **ACK** | Unreliable (Best-Effort), unsequenced, **No ACK** |
+| **Speed / Overhead** | Slower (higher overhead for verification) | ==Faster== (low latency) |
+| **Common Use Cases** | Web (`HTTP/HTTPS`), Email (`SMTP`), `SSH`, `FTP` | Live streaming, `VoIP`, `DNS`, `DHCP`, Online gaming |
+
+^tcp-vs-udp
+
+### Essential Well-Known Ports & Protocols
+
+| Protocol | Transport | Port(s) | Purpose |
+| :--- | :---: | :---: | :--- |
+| **FTP** | TCP | `20` (Data), `21` (Control) | Reliable file transfer |
+| **SSH** | TCP | `22` | Encrypted remote CLI access |
+| **Telnet** | TCP | `23` | Unencrypted remote CLI (avoid in production) |
+| **SMTP / SMTPS** | TCP | `25` / `465` | Sending/routing email |
+| **DNS** | UDP / TCP | `53` | Resolves domain names to IP addresses (Resolver $\rightarrow$ ISP DNS $\rightarrow$ Root `.` $\rightarrow$ TLD `.com` $\rightarrow$ Authoritative) |
+| **DHCP** | UDP | `67` (Server), `68` (Client) | Dynamic IPv4 assignment |
+| **TFTP** | UDP | `69` | Lightweight, connectionless file transfer (IOS backups) |
+| **HTTP / HTTPS** | TCP | `80` / `443` | Web browsing (plain vs. SSL/TLS encrypted) |
+| **POP3 / POP3S** | TCP | `110` / `995` | Download email to client (supports offline reading) |
+| **IMAP / IMAPS** | TCP | `143` / `993` | Sync and manage email directly on the server |
+| **SNMP** | UDP | `161` (Poll), `162` (Trap) | Network device monitoring |
+| **Syslog** | UDP | `514` | Centralized device event logging |
+
+^well-known-ports
+
+### Ethernet Cabling (UTP) & Duplex / CSMA/CD
+
+- **Straight-Through Cable:** Connects **unlike** device groups (`PC / Router` $\leftrightarrow$ `Switch / Hub`). Both ends follow the same color order (T568B: `W-Orange, Orange, W-Green, Blue, W-Blue, Green, W-Brown, Brown`).
+- **Crossover Cable:** Connects **like** device groups (`PC ↔ PC`, `Router ↔ Router`, `Switch ↔ Switch`). Swaps pins **`1 ↔ 3`** and **`2 ↔ 6`** on one end. *(Modern switches support `mdix auto` to auto-sense cable types.)*
+- **Max Copper Distance:** ==100 meters== (beyond 100m, signal attenuates and requires a switch or repeater).
+- **Half-Duplex & CSMA/CD:** Devices cannot send and receive simultaneously; **CSMA/CD** (*Carrier Sense Multiple Access / Collision Detection*) arbitrates access to detect and recover from collisions.
+- **Full-Duplex:** Simultaneous send and receive on separate wire pairs—**no collisions** and **CSMA/CD is disabled**.
 
 ---
 
@@ -146,6 +192,49 @@ flowchart LR
 > | 7 | `10.10.10.192` | `10.10.10.193` – `10.10.10.222` | `10.10.10.223` |
 > | 8 | `10.10.10.224` | `10.10.10.225` – `10.10.10.254` | `10.10.10.255` |
 
+
+### IPv4 Address Classes & Special Ranges
+
+| Class | First Octet Range | Default Mask | Primary Purpose |
+| :---: | :---: | :--- | :--- |
+| **A** | `1 – 126` | `255.0.0.0` (`/8`) | Large networks (~16.7M hosts) |
+| **B** | `128 – 191` | `255.255.0.0` (`/16`) | Medium networks (65,534 hosts) |
+| **C** | `192 – 223` | `255.255.255.0` (`/24`) | Small networks (254 hosts) |
+| **D** | `224 – 239` | N/A | **Multicast** (e.g., OSPF `224.0.0.5`) |
+| **E** | `240 – 255` | N/A | Experimental / Reserved |
+
+> [!note] Loopback Address (`127.0.0.0/8`)
+> `127.0.0.1` (`localhost`) is reserved for local TCP/IP stack testing (`ping 127.0.0.1` verifies the NIC and TCP/IP stack are functioning).
+
+### VLSM (Variable Length Subnet Masking)
+
+**VLSM** divides a network into **unequal-sized subnets** to avoid wasting IP addresses. ==Always start with the largest host requirement first.==
+
+> [!example]- Worked VLSM Example: `192.168.10.0/24` (Needs: 100, 50, 30, 5, and 5 Hosts)
+> | Subnet | Requirement | Host Bits ($2^h - 2$) | New Prefix | Block Size | Network ID | Usable Range |
+> | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
+> | **1** | 100 hosts | $h=7 \rightarrow 126$ | `/25` | `128` | `192.168.10.0/25` | `.1` – `.126` |
+> | **2** | 50 hosts | $h=6 \rightarrow 62$ | `/26` | `64` | `192.168.10.128/26` | `.129` – `.190` |
+> | **3** | 30 hosts | $h=5 \rightarrow 30$ | `/27` | `32` | `192.168.10.192/27` | `.193` – `.222` |
+> | **4** | 5 hosts | $h=3 \rightarrow 6$ | `/29` | `8` | `192.168.10.224/29` | `.225` – `.230` |
+> | **5** | 5 hosts | $h=3 \rightarrow 6$ | `/29` | `8` | `192.168.10.232/29` | `.233` – `.238` |
+
+### Route Summarization (Supernetting / CIDR Aggregation)
+
+**Summarization** combines multiple contiguous subnets into a **single summary route** to keep routing tables small and efficient:
+1. Convert the **differing octet** of all subnets to **binary**.
+2. Count the **matching leftmost bits** across all networks $\rightarrow$ this determines the new prefix length (`/n`).
+3. Set all remaining non-matching bits to **`0`** to obtain the summary Network ID.
+
+> [!example]- Summarization Example: `192.168.15.0/24` through `192.168.20.0/24`
+> - First two octets (`192.168`) match completely ($16$ bits).
+> - Compare the 3rd octet in binary:
+>   - `15` = **`000`**`01111`
+>   - `16` = **`000`**`10000`
+>   - `20` = **`000`**`10100`
+> - **Matching bits in 3rd octet:** `3` bits (`000`) $\rightarrow$ Total prefix = $16 + 3 =$ **`/19`**.
+> - **Summary Route:** ==`192.168.0.0/19`== (Mask: `255.255.224.0`).
+
 ---
 
 ## 3. Basic Cisco IOS CLI & Interface Configuration
@@ -198,6 +287,23 @@ R1(config)# do write
 > | `do show running-config` | Any Config Mode | Run a `show` command without exiting config mode |
 > | `do write` | Any Config Mode | Save running-config to startup-config (NVRAM) |
 > | `exit` / `end` | Any Mode | Step back one level (`exit`) or jump straight to `#` (`end`) |
+
+
+### Cisco Device Memory Architecture & Factory Reset
+
+| Memory Type | Volatility | Purpose |
+| :--- | :---: | :--- |
+| **RAM** | Volatile | Stores active `running-config`, routing tables, ARP/MAC tables |
+| **NVRAM** | Non-Volatile | Stores saved `startup-config` (persists across reboots) |
+| **Flash** | Non-Volatile | Stores the **Cisco IOS image** and switch **`vlan.dat`** database |
+| **ROM** | Non-Volatile | Stores bootstrap code, POST diagnostics, and ROMmon recovery |
+
+```cisco
+! Complete Switch Factory Reset (erasing startup-config alone does NOT remove VLANs!)
+Switch# delete flash:vlan.dat
+Switch# erase startup-config
+Switch# reload
+```
 
 ---
 
@@ -289,6 +395,33 @@ Switch# clear mac-address-table
 > [!note] Key Distinction
 > - **PC (Layer 3/2):** `arp -a` maps **IP Address $\rightarrow$ MAC Address**.
 > - **Switch (Layer 2):** `show mac-address-table` maps **MAC Address $\rightarrow$ Physical Interface (Port)** per VLAN.
+
+### How a Switch Works (CAM Table & Switching Logic)
+
+A Layer 2 switch maintains its MAC address table in RAM (**CAM — Content Addressable Memory**) with a default **aging time of 300 seconds (5 minutes)**.
+
+```mermaid
+flowchart TD
+    IN["Ethernet Frame Arrives<br/>(Min: 64 bytes | Max: 1518 bytes w/o 802.1Q)"] --> LEARN["1. Read Source MAC<br/>Learn / Reset 300s Aging Timer"]
+    LEARN --> LOOKUP{"2. Destination MAC<br/>in CAM Table?"}
+    LOOKUP -->|"Yes (Known Unicast)"| FWD["Forward ONLY out Target Port<br/>(Filtering)"]
+    LOOKUP -->|"No (Unknown Unicast)<br/>or Broadcast (FFFF.FFFF.FFFF)"| FLOOD["Flood out ALL other ports<br/>in the same VLAN"]
+
+    style FWD fill:#dcfce7,stroke:#16a34a,color:#000
+    style FLOOD fill:#fef3c7,stroke:#d97706,color:#000
+```
+
+- **Collision Domain:** Each switch port is its own separate collision domain (**microsegmentation**); full-duplex eliminates collisions completely.
+- **Broadcast Domain:** The entire switch (or a single **VLAN**) forms ==1 broadcast domain==. Only Layer 3 devices (Routers / L3 Switches) break broadcast domains.
+
+#### Switching Methods Comparison
+
+| Method | How It Works | Error Checking (FCS/CRC) | Speed / Usage |
+| :--- | :--- | :---: | :--- |
+| **Store-and-Forward** | Copies entire frame before forwarding | ==Yes (Full CRC check)== | Slower, error-free; **default on modern Cisco switches** |
+| **Cut-Through** | Reads only Destination MAC (first 6 bytes) and forwards immediately | No | Fastest; risks forwarding corrupted frames |
+| **Fragment-Free** | Reads first **64 bytes** (catches most collision runts) before forwarding | Partial | Hybrid balance between speed and reliability |
+
 
 ---
 
@@ -522,9 +655,11 @@ flowchart LR
     style TAG fill:#f9d56e,stroke:#d97706,color:#000
 ```
 
-- **TPID (`0x8100`):** Identifies the frame as IEEE 802.1Q tagged.
-- **TCI (`0x000a`):** VLAN ID in hexadecimal (`0x000a` $= 10$ $\rightarrow$ **VLAN 10**).
-
+The **4-byte 802.1Q Tag** inserted between the Source MAC and Type/Length field contains:
+- **TPID (16 bits — `0x8100`):** Identifies the frame as IEEE 802.1Q tagged.
+- **PRI / PCP (3 bits):** Class of Service (QoS priority).
+- **CFI / DEI (1 bit):** Canonical Format Indicator (compatibility flag).
+- **VID (12 bits):** VLAN ID (e.g., `0x000a` $= 10$ $\rightarrow$ **VLAN 10**; supports up to 4,096 values, usable `1–4094`).
 ### Native VLAN Configuration
 
 ```cisco
@@ -600,6 +735,11 @@ Router1(dhcp-config)# dns-server 8.8.8.8
 Router1(dhcp-config)# exit
 ```
 
+> [!tip] Native VLAN on a Sub-Interface
+> Instead of assigning an IP to the physical interface (`Fa0/0`) for the Native VLAN, you can use a dedicated sub-interface with the **`native`** keyword:
+> `Router1(config-subif)# encapsulation dot1q 1 native`
+
+
 ---
 
 ## 12. Switch Virtual Interface (SVI) on a Multilayer Switch
@@ -663,3 +803,159 @@ Switch(dhcp-config)# exit
 ! Verify L3 routing table
 Switch# show ip route
 ```
+
+
+> [!info] Layer 3 Switching Internals (CEF & Routing Table Codes)
+> - **CEF (Cisco Express Forwarding):** Multilayer switches route at wire speed in hardware (ASICs) using the **FIB (Forwarding Information Base)** and **Adjacency Table**—following the **"Route once, switch many"** model.
+> - **Automatic `C` & `L` Routes:** Once an SVI is `up/up`, `show ip route` automatically installs both:
+>   - **`C` (Connected):** The subnet route (e.g., `192.168.10.0/24 is directly connected, Vlan10`).
+>   - **`L` (Local):** The exact `/32` SVI host address (e.g., `192.168.10.1/32 is directly connected, Vlan10`).
+
+---
+
+## 13. Advanced DHCPv4: Static Reservations & DHCP Relay
+
+### How DHCPv4 Works (DORA Process)
+
+```mermaid
+sequenceDiagram
+    participant C as DHCP Client (0.0.0.0)
+    participant S as DHCP Server
+
+    C->>S: 1. DHCP Discover (Broadcast: 255.255.255.255)
+    S->>C: 2. DHCP Offer (Proposed IP, Mask, GW, DNS, Lease)
+    C->>S: 3. DHCP Request (Broadcast: Accepting Offered IP)
+    S->>C: 4. DHCP Acknowledge / ACK (Lease Confirmed)
+```
+
+### 13.1 DHCPv4 Manual Binding (Static Reservation)
+
+A **DHCP Reservation** permanently binds a specific IPv4 address to a host (such as a printer or server) using a dedicated host pool matched by its **`client-identifier`** (for standard DHCP clients) or **`hardware-address`** (for BOOTP clients).
+
+```mermaid
+flowchart LR
+    SRV["DHCP Router<br/>Fa0/0: 192.168.1.1/24<br/>Pool: LAN1 (.21–.254)<br/>Excluded: .1–.20"]
+    SW["Switch (2960)"]
+    PC1["Client PC<br/>Dynamic IP via LAN1<br/>(e.g., 192.168.1.21)"]
+    PRT["Network Printer<br/>Reserved IP via PRINTER_POOL<br/>192.168.1.100/24"]
+
+    SRV ---|"Fa0/0"| SW
+    SW --- PC1
+    SW --- PRT
+```
+
+```cisco
+! 1. Ensure DHCP service is enabled (enabled by default on Cisco IOS)
+DHCP(config)# service dhcp
+DHCP(config)# interface fa0/0
+DHCP(config-if)# ip address 192.168.1.1 255.255.255.0
+DHCP(config-if)# no shutdown
+
+! 2. Exclude static infrastructure IPs from dynamic allocation
+DHCP(config)# ip dhcp excluded-address 192.168.1.1 192.168.1.20
+
+! 3. Main Dynamic Pool (Lease: 0 days, 6 hours)
+DHCP(config)# ip dhcp pool LAN1
+DHCP(dhcp-config)# network 192.168.1.0 255.255.255.0
+DHCP(dhcp-config)# default-router 192.168.1.1
+DHCP(dhcp-config)# dns-server 8.8.8.8
+DHCP(dhcp-config)# lease 0 6
+DHCP(dhcp-config)# exit
+
+! 4. Dedicated Manual Binding Pool for Printer (Note the required 'host' keyword)
+DHCP(config)# ip dhcp pool PRINTER_RESERVE
+DHCP(dhcp-config)# host 192.168.1.100 255.255.255.0
+DHCP(dhcp-config)# client-identifier 0100.5056.8a12.3456
+DHCP(dhcp-config)# default-router 192.168.1.1
+DHCP(dhcp-config)# dns-server 8.8.8.8
+DHCP(dhcp-config)# exit
+
+! 5. Configure a Cisco IOS Router interface as a DHCP Client (for lab testing)
+ClientRouter(config)# interface fa0/0
+ClientRouter(config-if)# ip address dhcp
+ClientRouter(config-if)# no shutdown
+```
+
+> [!warning] `client-identifier` vs. `hardware-address`
+> - **Windows / Linux / Cisco IOS DHCP clients** typically send a DHCP **Client-ID** (Option 61):
+>   - For standard Ethernet hosts, prepend **`01`** (Ethernet media type) to the MAC address (e.g., MAC `0050.568a.1234` $\rightarrow$ `0100.5056.8a12.3456`).
+>   - Cisco IOS routers acting as DHCP clients generate a longer ASCII-encoded Client-ID (`0063.6973.636f...`); obtain the exact string from `show ip dhcp binding` first, then run `clear ip dhcp binding *` after configuring the reservation pool.
+> - Always include the **`host`** keyword in `host <ip> <mask>`—omitting it fails to create a manual binding.
+
+---
+
+### 13.2 DHCP Relay Agent (`ip helper-address`)
+
+Routers block Layer 2/3 **broadcasts** (`255.255.255.255`) by default. When clients sit in a different subnet from the centralized DHCP server, configure **`ip helper-address`** on the ==client-facing router interface== to convert DHCP broadcasts into unicast packets directed to the DHCP server.
+
+```mermaid
+flowchart LR
+    PC["Client PC<br/>Subnet: 192.168.1.0/24<br/>(Obtains IP via DHCP)"]
+    R1["R1 (DHCP Relay)<br/>Fa1/0: 192.168.1.1/24<br/>(ip helper-address 10.0.0.2)<br/>Fa0/0: 10.0.0.1/24"]
+    SRV["DHCP Server<br/>Fa0/0: 10.0.0.2/24<br/>Pool: LAN1 (192.168.1.0/24)"]
+
+    PC ---|"Broadcast Discover"| R1
+    R1 ===|"Unicast Relay (giaddr=192.168.1.1)"| SRV
+```
+
+```mermaid
+sequenceDiagram
+    participant C as Client (0.0.0.0)
+    participant R as R1 Relay (Fa1/0: 192.168.1.1)
+    participant S as DHCP Server (10.0.0.2)
+
+    C->>R: DHCP Discover (Broadcast 255.255.255.255)
+    Note over R: Inserts giaddr = 192.168.1.1
+    R->>S: DHCP Discover (Unicast to 10.0.0.2)
+    Note over S: Matches giaddr to Pool LAN1 (192.168.1.0/24)
+    S->>R: DHCP Offer (Unicast to 192.168.1.1 via return route)
+    R->>C: DHCP Offer (Forwarded to Client LAN)
+```
+
+```cisco
+! --- R1 (Relay Agent) ---
+R1(config)# interface fa0/0
+R1(config-if)# description TO_DHCP_SERVER
+R1(config-if)# ip address 10.0.0.1 255.255.255.0
+R1(config-if)# no shutdown
+
+R1(config)# interface fa1/0
+R1(config-if)# description CLIENT_LAN
+R1(config-if)# ip address 192.168.1.1 255.255.255.0
+R1(config-if)# ip helper-address 10.0.0.2
+R1(config-if)# no shutdown
+
+! --- Centralized DHCP Server ---
+DHCP(config)# interface fa0/0
+DHCP(config-if)# ip address 10.0.0.2 255.255.255.0
+DHCP(config-if)# no shutdown
+
+DHCP(config)# ip dhcp excluded-address 192.168.1.1 192.168.1.10
+DHCP(config)# ip dhcp pool LAN1
+DHCP(dhcp-config)# network 192.168.1.0 255.255.255.0
+DHCP(dhcp-config)# default-router 192.168.1.1
+DHCP(dhcp-config)# dns-server 8.8.8.8
+DHCP(dhcp-config)# exit
+
+! Critical: DHCP server must have a route back to the client subnet
+DHCP(config)# ip route 192.168.1.0 255.255.255.0 10.0.0.1
+```
+
+> [!info] How the Server Picks the Right Pool (`giaddr`)
+> When `R1` relays the DHCP Discover, it populates the **Gateway IP Address (`giaddr`)** field with the IP of the receiving interface (`192.168.1.1`). The DHCP server compares `giaddr` against its configured pools and leases an address from `LAN1` (`192.168.1.0/24`). In a Router-on-a-Stick setup, apply `ip helper-address` on **each VLAN sub-interface** (or SVI on an MLS).
+
+> [!example]- Verification & Troubleshooting Commands
+> ```cisco
+> ! Verify helper address on R1
+> R1# show ip interface fa1/0 | include Helper
+> ! Helper address is 10.0.0.2
+>
+> ! Verify pool utilization, bindings, and conflicts on DHCP Server
+> DHCP# show ip dhcp pool
+> DHCP# show ip dhcp binding
+> DHCP# show ip dhcp conflict
+> DHCP# show ip dhcp server statistics
+>
+> ! Real-time packet debugging (remember: undebug all)
+> DHCP# debug ip dhcp server packet
+> ```

@@ -1,22 +1,26 @@
 ---
-title: CCNA & Networking Protocols Study Guide
+title: SysAdmin, IT Support & CCNA Master Study Guide
 aliases:
   - Networking Interview Prep
   - CCNA Notes
+  - IT Interview Q&A
+  - SysAdmin Interview Questions
 tags:
   - networking
   - ccna
   - protocols
   - active-directory
   - windows-server
+  - it-support
+  - intune
+  - entra-id
   - interview-prep
 status: complete
 ---
-
-# CCNA & Networking Protocols Study Guide
+# SysAdmin, IT Support & CCNA Master Study Guide
 
 > [!info] About This Note
-> This study guide consolidates core CCNA concepts, essential networking protocols, Active Directory, Windows Server administration, and practical troubleshooting scenarios into a structured Obsidian reference.Questions use collapsible callouts (`> [!question]-`) so you can test yourself before revealing the answer.
+> This study guide consolidates core CCNA concepts, essential networking protocols, Active Directory, Windows Server administration, Microsoft Intune, Microsoft Entra ID, and practical troubleshooting scenarios into a structured Obsidian reference. Questions use collapsible callouts (`> [!question]-`) so you can test yourself before revealing the answer.
 
 ---
 
@@ -126,7 +130,7 @@ status: complete
 > - **Conditional Forwarders:** Forward queries for specific domain names.
 > - **Root Hints:** Provide a built-in list of internet root DNS servers used to resolve external domains directly.
 
-> [!question]- 15.What is DHCP and how is it configured on Windows Server?
+> [!question]- 15.What is DHCP, how is it configured on Windows Server, and how does DHCP Failover work?
 > - **<span style="color: #ce5d97;">DHCP</span> (Dynamic Host Configuration Protocol):** Automatically assigns IP addresses and network configuration parameters to clients (UDP Ports `67/68`).
 > - **Windows Server Installation:**
 >   ```powershell
@@ -137,7 +141,9 @@ status: complete
 >   - **Default Lease Duration:** 8 days.
 >   - **Reservations:** Assign a fixed IP address based on a device's **MAC address**.
 >   - Must be **authorized in Active Directory**.
->   - Supports **Failover** and **Load Balancing**.
+> - **DHCP Failover (Windows Server 2012+):** Ensures high availability across two DHCP servers sharing the same scope using two modes:
+>   - **Load Balance:** Both servers actively lease IP addresses simultaneously (default 50/50 split).
+>   - **Hot Standby:** One primary server leases IPs while the standby server takes over automatically if the primary fails.
 
 > [!question]- 16.How does the <span style="color: #ce5d97;">DHCP</span> DORA process work, and what is Reservation vs.Exclusion?
 > - **DORA Process (UDP Ports `67` Server / `68` Client):**
@@ -413,6 +419,11 @@ status: complete
 > [!question]- 71.What is <span style="color: #ce5d97;">Convergence</span>?
 > The time it takes for all routers in a network to share topology updates, recalculate paths, and reach a consistent view of the network after a change.
 
+> [!question]- 72.What is the difference between Ping, Tracert, and NSLookup?
+> - **<span style="color: #ce5d97;">Ping</span>:** Tests network connectivity and reachability using ICMP echo requests/replies.
+> - **<span style="color: #ce5d97;">Tracert</span>:** Traces and displays the hop-by-hop route packets take to reach a destination.
+> - **<span style="color: #ce5d97;">NSLookup</span>:** Queries DNS servers to verify and troubleshoot DNS name resolution.
+
 ---
 
 ## Part 2: Core Networking Protocols & Reference
@@ -522,6 +533,10 @@ status: complete
 > [!question]- What is a Domain?
 > A logical boundary in <span style="color: #ce5d97;">Active Directory</span> that defines a security and administrative scope.All objects within a domain share the same AD database, security policies, and trust relationships.Identified by DNS names (e.g., `company.local`).
 
+> [!question]- What is the difference between a <span style="color: #ce5d97;">Workgroup</span> and a <span style="color: #ce5d97;">Domain</span>?
+> - **Workgroup:** Peer-to-peer model where each computer manages its own local users and settings with no centralized authentication. Best suited for small environments.
+> - **Domain:** Managed by **<span style="color: #ce5d97;">Active Directory</span>** with centralized authentication, administration, and security policies. Ideal for businesses with multiple users and devices.
+
 > [!question]- What is a Forest?
 > The highest-level logical container in <span style="color: #ce5d97;">Active Directory</span>.Consists of one or more domains that share a common schema, configuration, and global catalog.Trust relationships between domains in the same forest are **automatic and transitive**.
 
@@ -587,12 +602,22 @@ status: complete
 > [!question]- What is Group Policy Inheritance?
 > Allows child OUs to inherit GPOs from parent containers.Inheritance can be **blocked** at the OU level, while specific GPOs can be **enforced** to override blocking.
 
+> [!question]- If a GPO with User Configuration settings is linked to an OU containing only Computer objects, will it apply?
+> - **No.** User Configuration settings only apply to **user objects** located inside the linked OU, not to computer objects.
+> - **Solution (<span style="color: #ce5d97;">Loopback Processing</span>):** Enable **Configure user Group Policy loopback processing mode** inside the same GPO (under Computer Configuration) so the user settings apply to anyone logging into those specific computers:
+>   - **Merge Mode:** Combines the user's normal GPOs with the computer's GPOs (computer GPO takes precedence on conflicts).
+>   - **Replace Mode:** Ignores the user's normal GPOs and applies *only* the user settings defined on the computer's GPO.
+> - **Best Practice:** Never link a new GPO directly to the entire domain; test it first on a dedicated test OU containing a test computer and user, then verify applied policies with:
+>   ```cmd
+>   gpresult /h report.html
+>   ```
+
 > [!question]- What is SYSVOL?
 > A shared directory on Domain Controllers that stores **Group Policy templates** and **logon scripts**.Replicated between DCs using **DFS Replication (DFSR)**.
 
 > [!question]- What is AD Replication?
 > Ensures consistency of directory data across all Domain Controllers using **multi-master replication**, configurable for sites, schedules, and costs.
-> - **Key Diagnostic Commands:** `repadmin /replsummary`, `repadmin /syncall /AdeP`.
+>- **Key Diagnostic Commands:** `repadmin /showrepl`, `repadmin /replsummary`, `repadmin /syncall /AdeP`.
 
 > [!question]- What are AD Sites and Services?
 > AD Sites represent **physical network locations**.They optimize replication traffic and client authentication by directing clients to the **nearest Domain Controller** based on IP subnets.
@@ -843,9 +868,9 @@ status: complete
 > - Integrates with **Hypervisor-protected Code Integrity (HVCI)**.
 
 > [!question]- What is Multi-Factor Authentication (MFA)?
-> - Requires **two or more** authentication factors to significantly reduce credential-based attacks:
+> - Requires **two or more** verification methods to significantly reduce credential-based attacks:
 >   - Something you **know** (password)
->   - Something you **have** (token or phone)
+>   - Something you **have** (token, phone / **Microsoft Authenticator**, or **security key**)
 >   - Something you **are** (biometrics)
 
 > [!question]- What is the Principle of Least Privilege?
@@ -866,6 +891,15 @@ status: complete
 > - **Components:** **Providers** (system, software, hardware) and **Writers** (e.g., SQL Server, Exchange, Active Directory).
 > - **Commands:** `vssadmin list shadows`, `vssadmin create shadow`.
 
+> [!question]- How do you restore an accidentally deleted <span style="color: #ce5d97;">Active Directory</span> user account with all its group memberships and attributes?
+> - **If <span style="color: #ce5d97;">AD Recycle Bin</span> was enabled prior to deletion (Recommended):** Restore the object directly with all SIDs, attributes, and group memberships intact using PowerShell:
+>   ```powershell
+>   Get-ADObject -Filter 'samAccountName -eq "ahmed"' -IncludeDeletedObjects | Restore-ADObject
+>   ```
+> - **If AD Recycle Bin was NOT enabled:** You must perform an **Authoritative Restore** from a System State backup (booting into DSRM and using `ntdsutil`), which is significantly more complex and disruptive.
+> > [!tip] Best Practice
+> > Enable **AD Recycle Bin** from Day 1 in every Active Directory forest.
+
 ---
 
 ## Section 13 – Interview Troubleshooting Scenarios
@@ -882,6 +916,169 @@ status: complete
 > [!question]- Scenario 2: User account keeps getting locked out repeatedly
 > - **Problem:** A user's AD account locks out every few minutes even after unlocking it.
 > - **Step-by-Step Diagnosis:**
->   1.Checked the **PDC Emulator** Security Event Log for **Event ID `4740`** (Account Lockout) to identify the `Caller Computer Name`.
->   2.Traced the lockout source to an old cached session (mapped network drive, mobile email client, Windows Credential Manager, or scheduled task running with the old password).
+>   1. Checked the **PDC Emulator** Security Event Log for **Event ID `4740`** (Account Lockout) to identify the `Caller Computer Name`:
+>      ```powershell
+>      Get-WinEvent -FilterHashtable @{LogName='Security';Id=4740}
+>      ```
+>   2. Traced the lockout source to an old cached session (mapped network drive, mobile email client, Windows Credential Manager, or scheduled task running with the old password).
 > - **Resolution & Prevention:** Cleared stale credentials in **Credential Manager**, updated the password on mobile/mapped services, unlocked the account, and verified replication across DCs with `repadmin /replsummary`.
+
+> [!question]- Scenario 3: A user says "I have no internet." What is your troubleshooting process?
+> - **Step-by-Step Checklist (Bottom-Up):**
+>   1. Check the physical cable or Wi-Fi connection.
+>   2. Run `ipconfig` (or `ipconfig /all`) and verify the device has a valid IP address (not APIPA `169.254.x.x`).
+>   3. Ping the **Default Gateway** to verify local network connectivity.
+>   4. Ping an external IP (e.g., `8.8.8.8`) to test internet routing.
+>   5. Run `nslookup` to verify DNS name resolution.
+>   6. Restart the network adapter if needed.
+>   7. Review **Event Viewer** logs for network or driver errors.
+
+> [!question]- Scenario 4: A user has internet (or cannot sign in) and cannot access Microsoft 365. What would you check?
+> - **Identity & Licensing:**
+>   - **Account status** (enabled, not locked or expired) and **user authentication**
+>   - **Licence assignment** (valid Microsoft 365 licence assigned)
+>   - **Conditional Access** policies and **Entra Sign-in logs** for failure reasons
+> - **Service & Client:**
+>   - Microsoft 365 **Service Health** dashboard
+>   - Test access via **Outlook on the web (OWA)** to isolate client vs. service issues
+> - **Network:**
+>   - **DNS configuration**
+>   - **Firewall, proxy, or network restrictions** blocking Microsoft 365 endpoints
+
+> [!question]- Scenario 5: You take over an Active Directory domain running on a single Domain Controller. What are your first steps?
+> 1. **Add Redundancy:** Deploy a second Domain Controller on a separate physical host and configure all domain clients (via DHCP) to use both DCs as DNS servers.
+> 2. **Configure & Test Backups:** Enable scheduled **System State** backups and actually test a restore procedure—do not assume a completed backup job guarantees recoverability.
+> 3. **Fix Time Sync:** Configure external NTP synchronization on the **PDC Emulator** to prevent clock skew from breaking **Kerberos** authentication.
+> 4. **Enforce Least Privilege:** Separate administrative accounts from daily-use accounts and audit membership of the **Domain Admins** group.
+> 5. **Verify Replication:** After any change, confirm healthy replication across DCs using:
+>    ```cmd
+>    repadmin /showrepl
+>    ```
+
+---
+
+## Section 14 – Microsoft Intune
+
+> [!question]- What is a <span style="color: #ce5d97;">Compliance Policy</span>?
+> Checks whether a device meets company security requirements, such as:
+> - **BitLocker** enabled
+> - **Antivirus** active
+> - **Minimum OS version**
+> - **PIN** configured
+> - Device not **rooted or jailbroken**
+
+> [!question]- What happens when a device becomes non-compliant?
+> Intune marks the device as **non-compliant**. **<span style="color: #ce5d97;">Conditional Access</span>** can then block access to company resources until the compliance issue is resolved.
+
+> [!question]- What is <span style="color: #ce5d97;">Windows Autopilot</span>?
+> Simplifies the provisioning and setup of new Windows devices. It can automatically join the device to **Entra ID**, enroll it into **Intune**, apply policies, and install required apps.
+
+> [!question]- What is the difference between <span style="color: #ce5d97;">Entra Registered</span> and <span style="color: #ce5d97;">Entra Joined</span>?
+> - **Entra Registered:** Usually **personal devices (BYOD)** used to access work resources.
+> - **Entra Joined:** **Company-owned devices** centrally managed through Intune.
+
+> [!question]- How do you deploy an app through <span style="color: #ce5d97;">Intune</span>?
+> Add the app to Intune, configure **install and uninstall commands**, set **requirement and detection rules**, **assign** it to users or devices, and **monitor** the deployment status.
+
+> [!question]- What are <span style="color: #ce5d97;">Detection Rules</span>?
+> Rules used by Intune to confirm whether an app is already installed on a device by checking an **MSI product code**, **file/folder**, **registry key**, or **custom script**.
+
+> [!question]- A device is not receiving an Intune policy. What would you check?
+> - **Intune licence** and **enrolment status**
+> - **Group membership** and **policy assignment**
+> - **Last sync time** and **internet connectivity**
+> - **Policy conflicts**
+> - **Company Portal** and **Intune Management Extension (IME)**
+> - **Event Viewer** and **Intune logs**
+
+> [!question]- What is an <span style="color: #ce5d97;">App Protection Policy</span>?
+> Protects corporate data inside approved mobile/work apps (MAM). It can require an **app PIN**, **block copy and paste**, **restrict personal storage**, and **remotely wipe company data** without wiping the personal device.
+
+> [!question]- How would you troubleshoot a failed app deployment in Intune?
+> Review the **assignment**, **install command**, **detection rules**, **requirements**, **dependencies**, **return codes**, and **Intune Management Extension (IME) logs**.
+
+> [!question]- What is the difference between a <span style="color: #ce5d97;">Configuration Policy</span> and a <span style="color: #ce5d97;">Compliance Policy</span>?
+> - **Configuration Policy:** Applies and enforces settings on a device.
+> - **Compliance Policy:** Evaluates whether the device meets security requirements and reports the compliance state.
+
+> [!tip] Interview Tip
+> Don't only explain what Intune does. Be ready to describe how you would troubleshoot a non-compliant device, failed app deployment, or Autopilot enrolment issue. Interviewers want to hear your troubleshooting order, the logs you would check, and how you would resolve it.
+
+---
+
+## Section 15 – Microsoft Entra ID & M365
+
+> [!question]- What is <span style="color: #ce5d97;">Microsoft Entra ID</span>?
+> Microsoft's cloud-based identity and access management service (formerly Azure AD). It manages users, groups, authentication, applications, **MFA**, **Conditional Access**, and devices.
+
+> [!question]- What is the difference between <span style="color: #ce5d97;">Active Directory</span> and <span style="color: #ce5d97;">Entra ID</span>?
+> | Feature | Active Directory (AD DS) | Microsoft Entra ID |
+> | :--- | :--- | :--- |
+> | **Deployment** | Mainly **on-premises** | **Cloud-based** |
+> | **Core Components** | Domain Controllers, Group Policy (GPO) | Microsoft 365, Enterprise Apps, Conditional Access |
+> | **Protocols / Auth** | LDAP, Kerberos, NTLM | Modern Authentication (OAuth 2.0, OIDC, SAML) |
+
+> [!question]- What is <span style="color: #ce5d97;">Conditional Access</span>?
+> A policy engine in Entra ID that controls access to resources based on conditions such as **user**, **location**, **device compliance**, **application**, or **sign-in risk**.
+
+> [!question]- What is the difference between <span style="color: #ce5d97;">MFA</span> and <span style="color: #ce5d97;">Conditional Access</span>?
+> - **MFA** is an **authentication method** (verifying identity with multiple factors).
+> - **Conditional Access** is the **decision engine** that determines *when* MFA or another access control (block, require compliant device, etc.) should apply.
+
+> [!question]- What is <span style="color: #ce5d97;">Single Sign-On (SSO)</span>?
+> Allows users to sign in once with a single set of credentials and access multiple approved applications without repeatedly re-entering their password.
+
+> [!question]- What is the difference between a <span style="color: #ce5d97;">Shared Mailbox</span>, <span style="color: #ce5d97;">Distribution List</span>, and <span style="color: #ce5d97;">Microsoft 365 Group</span>?
+> - **Shared Mailbox:** A shared email address and inbox that multiple users can read and send from.
+> - **Distribution List:** Sends a copy of one email to multiple recipients (no shared inbox).
+> - **Microsoft 365 Group:** Provides a shared mailbox, calendar, **SharePoint** site, **Planner**, and collaboration tools.
+
+> [!question]- What do <span style="color: #ce5d97;">Entra Sign-in Logs</span> show?
+> Sign-in status (success/failure), **IP address**, **location**, **device**, **application**, **MFA result**, **Conditional Access result**, and the **failure reason**.
+
+---
+
+---
+
+## Section 16 – Linux Administration Essentials
+
+> [!question]- A server shows a <span style="color: #ce5d97;">Load Average</span> of `8`. Is that too high?
+> - The number alone is meaningless without comparing it to the server's **CPU core count**:
+>   ```bash
+>   uptime
+>   nproc
+>   ```
+> - On an **8-core** server, a load average of `8` represents roughly full utilization (100% capacity).
+> - On a **2-core** server, a load average of `8` indicates severe contention with many processes queued waiting for CPU time.
+
+> [!question]- You added a user to a Linux group, but they still don't have the new permissions. Why?
+> - Group memberships are read at **login time**, so the user must log out and log back in (or start a new session with `newgrp`) for changes to take effect.
+> - **Common Mistake:** Forgetting the `-a` (append) flag with `usermod` removes the user from all their existing supplementary groups. Always use `-aG` and verify with `id`:
+>   ```bash
+>   usermod -aG developers ahmed
+>   id ahmed
+>   ```
+
+> [!question]- How do you mount a newly attached disk so it persists automatically after a reboot?
+> 1. Find the disk's persistent **<span style="color: #ce5d97;">UUID</span>** (avoid device names like `/dev/sdb` because they can change across reboots):
+>    ```bash
+>    blkid
+>    ```
+> 2. Add the entry using its `UUID` inside `/etc/fstab`.
+> 3. **Always test `/etc/fstab` before rebooting**—a syntax error can prevent the server from booting normally:
+>    ```bash
+>    sudo mount -a
+>    ```
+
+> [!question]- How do you safely change the IP address of a remote Ubuntu server without locking yourself out?
+> - Edit the network configuration file under `/etc/netplan/` and apply it using:
+>   ```bash
+>   sudo netplan try
+>   ```
+> - This applies the new configuration temporarily and **automatically rolls back** to the previous working config if you do not confirm within **120 seconds**.
+
+> [!tip] SysAdmin Best Practice
+> Always create a dated backup before modifying any critical Linux configuration file:
+> ```bash
+> sudo cp /etc/fstab /etc/fstab.bak-$(date +%F)
+> ```
